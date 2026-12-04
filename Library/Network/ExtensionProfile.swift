@@ -270,6 +270,7 @@ public class ExtensionProfile: ObservableObject {
             blockQUIC: await SharedPreferences.blockQUIC.get()
         )
         options["configContent"] = NSString(string: configContent)
+        options["profileID"] = NSNumber(value: profileID)
 
         #if os(macOS)
             options["oomKillerEnabled"] = await NSNumber(value: SharedPreferences.oomKillerEnabled.get())

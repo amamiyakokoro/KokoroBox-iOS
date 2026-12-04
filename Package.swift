@@ -18,6 +18,7 @@ let package = Package(
             "ExtensionErrors.swift",
             "ExtensionPlatformInterface.swift",
             "ExtensionProfile.swift",
+            "ExtensionProfileUpdater.swift",
             "ExtensionProvider.swift",
             "ExtensionStartOptions.swift",
             "HTTPClient.swift",

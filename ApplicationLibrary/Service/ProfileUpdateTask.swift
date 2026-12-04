@@ -1,72 +1,91 @@
 import Foundation
 import Library
+#if canImport(UIKit)
+    import UIKit
+#endif
 
+@MainActor
 public enum ProfileUpdateTask {
-    static let minUpdateInterval: TimeInterval = 15 * 60
-    static let defaultUpdateInterval: TimeInterval = 60 * 60
-
     private static var timer: Timer?
+    #if os(iOS) || os(tvOS)
+        private static var foregroundObserver: NSObjectProtocol?
+    #endif
 
     public static func configure() async throws {
-        let profiles = try await ProfileManager.listAutoUpdateEnabled()
-        await MainActor.run {
-            timer?.invalidate()
-            timer = nil
-            guard !profiles.isEmpty else {
-                return
-            }
-            let updateInterval = max(
-                profiles.map(\.autoUpdateIntervalOrDefault).min() ?? defaultUpdateInterval,
-                minUpdateInterval
-            )
-            let newTimer = Timer(fire: calculateEarliestBeginDate(profiles), interval: updateInterval, repeats: true) { _ in
-                Task {
-                    await updateDueProfiles()
+        #if os(iOS) || os(tvOS)
+            if foregroundObserver == nil {
+                foregroundObserver = NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main) { _ in
+                    Task { @MainActor in
+                        do {
+                            try await configure()
+                        } catch {
+                            NSLog("configure profile update task failed: \(error.localizedDescription)")
+                        }
+                    }
                 }
             }
-            RunLoop.main.add(newTimer, forMode: .common)
-            timer = newTimer
+        #endif
+        let profiles = try await ProfileManager.listAutoUpdateEnabled()
+        let extensionProfileID = await extensionManagedProfileID()
+        timer?.invalidate()
+        timer = nil
+        if profiles.isEmpty {
+            return
         }
+        var updateInterval = profiles.map { it in
+            it.autoUpdateIntervalOrDefault
+        }.min()!
+        if updateInterval < Profile.minAutoUpdateInterval {
+            updateInterval = Profile.minAutoUpdateInterval
+        }
+        let nextDate = profiles.filter { it in
+            it.id != extensionProfileID || KokoroAPI.isAuthenticatedConfigurationURL(it.remoteURL)
+        }.map { it in
+            dueDate(it)
+        }.min() ?? Date(timeIntervalSinceNow: updateInterval)
+        let newTimer = Timer(fire: max(nextDate, .now), interval: updateInterval, repeats: true) { _ in
+            Task {
+                await updateDueProfiles()
+            }
+        }
+        RunLoop.main.add(newTimer, forMode: .common)
+        timer = newTimer
     }
 
-    static func calculateEarliestBeginDate(_ profiles: [Profile]) -> Date {
-        let nowTime = Date.now
-        var earliestBeginDate = profiles.map { profile in
-            guard let lastUpdated = profile.lastUpdated else {
-                return nowTime
+    private nonisolated static func dueDate(_ profile: Profile) -> Date {
+        (profile.lastUpdated ?? .distantPast).addingTimeInterval(profile.autoUpdateIntervalOrDefault)
+    }
+
+    private nonisolated static func extensionManagedProfileID() async -> Int64? {
+        #if os(iOS) || os(tvOS)
+            if let extensionProfile = try? await ExtensionProfile.load(), await extensionProfile.status.isStarted {
+                return await SharedPreferences.selectedProfileID.get()
             }
-            return lastUpdated.addingTimeInterval(profile.autoUpdateIntervalOrDefault)
-        }.min() ?? nowTime
-        if earliestBeginDate <= nowTime {
-            earliestBeginDate = nowTime
-        }
-        return earliestBeginDate
+        #endif
+        return nil
     }
 
     @discardableResult
     public nonisolated static func updateDueProfiles() async -> Bool {
+        let profiles: [Profile]
         do {
-            let success = await updateProfiles(try await ProfileManager.listAutoUpdateEnabled())
-            NSLog("profile update task succeed")
-            return success
+            profiles = try await ProfileManager.listAutoUpdateEnabled()
         } catch {
             NSLog("profile update task failed: \(error.localizedDescription)")
             return false
         }
+        return await updateProfiles(profiles)
     }
 
-    static func updateProfiles(_ profiles: [Profile]) async -> Bool {
+    nonisolated static func updateProfiles(_ profiles: [Profile]) async -> Bool {
         var success = true
+        let extensionProfileID = await extensionManagedProfileID()
         for profile in profiles {
-            if Task.isCancelled {
-                return false
-            }
-            let profileName = profile.name
-            if let lastUpdated = profile.lastUpdated,
-               lastUpdated > Date(timeIntervalSinceNow: -profile.autoUpdateIntervalOrDefault)
-            {
+            if Task.isCancelled { return false }
+            if (profile.id == extensionProfileID && !KokoroAPI.isAuthenticatedConfigurationURL(profile.remoteURL)) || dueDate(profile) > .now {
                 continue
             }
+            let profileName = profile.name
             do {
                 try await profile.updateRemoteProfile()
                 NSLog("Updated profile %@", profileName)
@@ -97,14 +116,19 @@ public enum ProfileUpdateTask {
         }
         if let lastError { throw lastError }
     }
-}
 
-extension Profile {
-    var autoUpdateIntervalOrDefault: TimeInterval {
-        if autoUpdateInterval > 0 {
-            return TimeInterval(autoUpdateInterval * 60)
-        } else {
-            return ProfileUpdateTask.defaultUpdateInterval
+    nonisolated static func autoUpdateKokoroProfiles() async throws -> [Profile] {
+        try await ProfileManager.listAutoUpdateEnabled().filter {
+            KokoroAPI.isAuthenticatedConfigurationURL($0.remoteURL)
         }
+    }
+
+    nonisolated static func updateDueKokoroProfiles() async -> Bool {
+        do { return await updateProfiles(try await autoUpdateKokoroProfiles()) }
+        catch { return false }
+    }
+
+    nonisolated static func calculateEarliestBeginDate(_ profiles: [Profile]) -> Date {
+        max(profiles.map(dueDate).min() ?? .now, .now)
     }
 }

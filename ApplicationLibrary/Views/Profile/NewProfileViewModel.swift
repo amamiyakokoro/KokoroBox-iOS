@@ -184,10 +184,9 @@ public final class NewProfileViewModel: BaseViewModel {
         try await ProfileManager.create(profile)
 
         if profileType == .remote {
-            #if os(iOS) || os(tvOS)
+            try await ProfileUpdateTask.configure()
+            #if os(iOS)
                 try UIProfileUpdateTask.configure()
-            #else
-                try await ProfileUpdateTask.configure()
             #endif
         }
 

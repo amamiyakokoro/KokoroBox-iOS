@@ -19,6 +19,7 @@ import Library
         }
     }
 
+    // Kokoro credentials are app-only; its authenticated updates retain BGAppRefresh support.
     public class UIProfileUpdateTask: BGAppRefreshTask {
         private static let taskSchedulerPermittedIdentifier = AppConfiguration.backgroundTaskID
 
@@ -50,10 +51,10 @@ import Library
         @MainActor
         private static func refreshAndSchedule() async {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: taskSchedulerPermittedIdentifier)
-            _ = await ProfileUpdateTask.updateDueProfiles()
+            _ = await ProfileUpdateTask.updateDueKokoroProfiles()
             do {
                 try await ProfileUpdateTask.configure()
-                let profiles = try await ProfileManager.listAutoUpdateEnabled()
+                let profiles = try await ProfileUpdateTask.autoUpdateKokoroProfiles()
                 guard !profiles.isEmpty else { return }
                 try scheduleUpdate(ProfileUpdateTask.calculateEarliestBeginDate(profiles))
             } catch {
@@ -64,7 +65,7 @@ import Library
         private nonisolated static func getAndUpdateProfiles(_ task: BGTask) async {
             let completion = BackgroundTaskCompletion()
             let updateTask = Task {
-                let success = await ProfileUpdateTask.updateDueProfiles()
+                let success = await ProfileUpdateTask.updateDueKokoroProfiles()
                 if !Task.isCancelled {
                     await rescheduleBackgroundUpdate()
                     completion.finish(task, success: success)
@@ -82,7 +83,7 @@ import Library
 
         private nonisolated static func rescheduleBackgroundUpdate() async {
             do {
-                let profiles = try await ProfileManager.listAutoUpdateEnabled()
+                let profiles = try await ProfileUpdateTask.autoUpdateKokoroProfiles()
                 guard !profiles.isEmpty else { return }
                 try scheduleUpdate(ProfileUpdateTask.calculateEarliestBeginDate(profiles))
             } catch {

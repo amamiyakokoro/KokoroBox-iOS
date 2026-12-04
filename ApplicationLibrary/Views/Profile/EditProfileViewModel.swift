@@ -40,10 +40,9 @@ public final class EditProfileViewModel: BaseViewModel {
         do {
             profile.userAgent = try HTTPUserAgent.normalizeCustom(profile.userAgent) ?? ""
             _ = try await ProfileManager.update(profile)
-            #if os(iOS) || os(tvOS)
+            try await ProfileUpdateTask.configure()
+            #if os(iOS)
                 try UIProfileUpdateTask.configure()
-            #else
-                try await ProfileUpdateTask.configure()
             #endif
             try await profile.onProfileUpdated()
         } catch {

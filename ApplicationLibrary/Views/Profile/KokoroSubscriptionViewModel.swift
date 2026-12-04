@@ -145,9 +145,8 @@
                 await SharedPreferences.selectedProfileID.set(profile.mustID)
                 #if os(iOS)
                     try UIProfileUpdateTask.configure()
-                #elseif os(macOS)
-                    try await ProfileUpdateTask.configure()
                 #endif
+                try await ProfileUpdateTask.configure()
                 environments.profileUpdate.send()
                 return profile
             } catch {
