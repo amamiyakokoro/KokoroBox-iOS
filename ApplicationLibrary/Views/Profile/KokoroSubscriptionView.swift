@@ -1,12 +1,13 @@
 #if !os(tvOS)
+    import Perception
     import Library
     import SwiftUI
 
     @MainActor
     public struct KokoroSubscriptionView: View {
-        @EnvironmentObject private var environments: ExtensionEnvironments
+        @EnvironmentModel private var environments: ExtensionEnvironments
         @Environment(\.dismiss) private var dismiss
-        @StateObject private var viewModel = KokoroSubscriptionViewModel()
+        @State private var viewModel = KokoroSubscriptionViewModel()
 
         private let onSuccess: ((Profile) async -> Void)?
 
@@ -15,11 +16,13 @@
         }
 
         public var body: some View {
-            #if os(macOS)
-                macOSBody
-            #else
-                iOSBody
-            #endif
+            WithPerceptionTracking {
+                #if os(macOS)
+                    macOSBody
+                #else
+                    iOSBody
+                #endif
+            }
         }
 
         private var formContent: some View {

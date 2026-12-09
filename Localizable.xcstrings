@@ -7829,6 +7829,22 @@
         }
       }
     },
+    "Reauthentication is unavailable in this core version." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前核心版本不支持重新认证。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前的核心版本不支援重新驗證。"
+          }
+        }
+      }
+    },
     "Reboot required." : {
       "localizations" : {
         "zh-Hans" : {
@@ -7841,6 +7857,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要重啟系統。"
+          }
+        }
+      }
+    },
+    "Reauthenticate" : {
+      "localizations" : {
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "احراز هویت مجدد"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить авторизацию"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新认证"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新認證"
           }
         }
       }

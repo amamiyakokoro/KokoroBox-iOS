@@ -1,28 +1,30 @@
 #if !os(tvOS)
+    import Perception
     import Foundation
     import Libbox
     import Library
 
     @MainActor
+    @Perceptible
     final class KokoroSubscriptionViewModel: BaseViewModel {
-        @Published var isSignedIn = false
-        @Published var isSaving = false
-        @Published var options: KokoroSubscriptionOptions?
+        var isSignedIn = false
+        var isSaving = false
+        var options: KokoroSubscriptionOptions?
 
-        @Published var selectedProtocol = ""
-        @Published var selectedPlan = ""
-        @Published var selectedISP = ""
-        @Published var selectedMode = "relay"
-        @Published var selectedRuleSource = "origin"
-        @Published var selectedFinalRoute = "proxy"
-        @Published var ruleProviderAutoUpdate = true
-        @Published var profileAutoUpdate = true
-        @Published var profileUpdateHours = 1
+        var selectedProtocol = ""
+        var selectedPlan = ""
+        var selectedISP = ""
+        var selectedMode = "relay"
+        var selectedRuleSource = "origin"
+        var selectedFinalRoute = "proxy"
+        var ruleProviderAutoUpdate = true
+        var profileAutoUpdate = true
+        var profileUpdateHours = 1
 
         private let authenticator = KokoroWebAuthenticator.shared
         private let preloadStore = KokoroPreloadStore.shared
-        private var signInTask: Task<Void, Error>?
-        private var didLoad = false
+        @PerceptionIgnored private var signInTask: Task<Void, Error>?
+        @PerceptionIgnored private var didLoad = false
 
         var protocolOptions: [KokoroProtocolOption] {
             let supportedProtocols = Set(["vmess", "anytls", "hysteria2"])

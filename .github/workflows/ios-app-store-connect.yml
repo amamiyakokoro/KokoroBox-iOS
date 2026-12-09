@@ -118,6 +118,7 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -skipPackagePluginValidation \
+            -skipMacroValidation \
             -hideShellScriptEnvironment \
             CODE_SIGNING_ALLOWED=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
@@ -131,6 +132,7 @@ jobs:
             -sdk iphoneos \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/SourcePackages" \
             -skipPackagePluginValidation \
+            -skipMacroValidation \
             -showBuildSettings -json \
             CODE_SIGNING_ALLOWED=NO > "$RUNNER_TEMP/build-settings.json"
           python3 scripts/prepare-cloud-signing.py \

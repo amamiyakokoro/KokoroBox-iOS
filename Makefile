@@ -4,6 +4,7 @@ SHELL := /bin/bash
 
 APPLICATION_SIGN_IDENTITY := 34EED4C8F8E609CD5D253D88202A071521D1BE74
 INSTALLER_SIGN_IDENTITY := 21E03A44ACC2B48753BABB3DAE9B5F9A9CFF0480
+XCODEBUILD_REQUIRED_FLAGS := -skipMacroValidation
 XCODEBUILD_FLAGS ?= -skipPackagePluginValidation
 export DISABLE_SWIFTLINT := 1
 
@@ -13,13 +14,13 @@ build_ios_deb:
 	bash Jailbreak/package.sh
 
 build_ios:
-	xcodebuild build $(XCODEBUILD_FLAGS) -scheme KokoroBoxI -configuration Debug -destination 'generic/platform=iOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
+	xcodebuild build $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme KokoroBoxI -configuration Debug -destination 'generic/platform=iOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
 
 build_macos:
-	xcodebuild build $(XCODEBUILD_FLAGS) -scheme KokoroBoxM -configuration Debug -destination 'generic/platform=macOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
+	xcodebuild build $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme KokoroBoxM -configuration Debug -destination 'generic/platform=macOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
 
 build_macos_standalone:
-	xcodebuild build $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Debug -destination 'generic/platform=macOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
+	xcodebuild build $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Debug -destination 'generic/platform=macOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
 
 release: release_ios release_macos
 
@@ -27,7 +28,7 @@ release_ios: archive_ios upload_ios
 
 archive_ios:
 	rm -rf build/KokoroBoxI.xcarchive
-	xcodebuild archive $(XCODEBUILD_FLAGS) -scheme KokoroBoxI -configuration Release -destination 'generic/platform=iOS' -archivePath build/KokoroBoxI.xcarchive | xcbeautify
+	xcodebuild archive $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme KokoroBoxI -configuration Release -destination 'generic/platform=iOS' -archivePath build/KokoroBoxI.xcarchive | xcbeautify
 
 upload_ios:
 	xcodebuild -exportArchive -archivePath build/KokoroBoxI.xcarchive -exportOptionsPlist SFI/Upload.plist
@@ -36,7 +37,7 @@ release_macos: archive_macos upload_macos
 
 archive_macos:
 	rm -rf build/KokoroBoxM.xcarchive
-	xcodebuild archive $(XCODEBUILD_FLAGS) -scheme KokoroBoxM -configuration Release -archivePath build/KokoroBoxM.xcarchive | xcbeautify
+	xcodebuild archive $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme KokoroBoxM -configuration Release -archivePath build/KokoroBoxM.xcarchive | xcbeautify
 
 upload_macos:
 	xcodebuild -exportArchive -archivePath build/KokoroBoxM.xcarchive -exportOptionsPlist SFI/Upload.plist
@@ -46,15 +47,15 @@ release_macos_standalone: release_macos_dmg release_macos_pkg
 # Archive commands
 archive_macos_standalone_apple:
 	rm -rf build/SFM.System-arm64.xcarchive
-	xcodebuild archive $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-arm64.xcarchive -derivedDataPath build/SFM.System-arm64.dd ARCHS=arm64 | xcbeautify
+	xcodebuild archive $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-arm64.xcarchive -derivedDataPath build/SFM.System-arm64.dd ARCHS=arm64 | xcbeautify
 
 archive_macos_standalone_intel:
 	rm -rf build/SFM.System-x86_64.xcarchive
-	xcodebuild archive $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-x86_64.xcarchive -derivedDataPath build/SFM.System-x86_64.dd ARCHS=x86_64 | xcbeautify
+	xcodebuild archive $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-x86_64.xcarchive -derivedDataPath build/SFM.System-x86_64.dd ARCHS=x86_64 | xcbeautify
 
 archive_macos_standalone_universal:
 	rm -rf build/SFM.System-universal.xcarchive
-	xcodebuild archive $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-universal.xcarchive -derivedDataPath build/SFM.System-universal.dd | xcbeautify
+	xcodebuild archive $(XCODEBUILD_REQUIRED_FLAGS) $(XCODEBUILD_FLAGS) -scheme SFM.System -configuration Release -archivePath build/SFM.System-universal.xcarchive -derivedDataPath build/SFM.System-universal.dd | xcbeautify
 
 archive_macos_standalone: archive_macos_standalone_apple archive_macos_standalone_intel archive_macos_standalone_universal
 

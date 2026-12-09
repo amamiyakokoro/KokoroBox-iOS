@@ -1,21 +1,23 @@
 import Foundation
 import GRDB
 import Network
+import Perception
 
-public class Profile: Record, Identifiable, ObservableObject {
+@Perceptible
+public class Profile: Record, Identifiable {
     public var id: Int64?
     public var mustID: Int64 {
         id!
     }
 
-    @Published public var name: String
+    public var name: String
     public var order: UInt32
     public var type: ProfileType
     public var path: String
-    @Published public var remoteURL: String?
-    @Published public var autoUpdate: Bool
-    @Published public var autoUpdateInterval: Int32
-    @Published public var userAgent: String
+    public var remoteURL: String?
+    public var autoUpdate: Bool
+    public var autoUpdateInterval: Int32
+    public var userAgent: String
     public var lastUpdated: Date?
 
     public init(id: Int64? = nil, name: String, order: UInt32 = 0, type: ProfileType, path: String, remoteURL: String? = nil, autoUpdate: Bool = false, autoUpdateInterval: Int32 = 0, userAgent: String = "", lastUpdated: Date? = nil) {

@@ -1,16 +1,18 @@
 #if !os(tvOS)
+    import Perception
     import Foundation
     import Library
 
     @MainActor
+    @Perceptible
     final class KokoroSettingsViewModel: BaseViewModel {
-        @Published private(set) var isSignedIn = false
-        @Published private(set) var user: KokoroUser?
+        private(set) var isSignedIn = false
+        private(set) var user: KokoroUser?
 
         private let authenticator = KokoroWebAuthenticator.shared
         private let preloadStore = KokoroPreloadStore.shared
-        private var signInTask: Task<Void, Error>?
-        private var didLoad = false
+        @PerceptionIgnored private var signInTask: Task<Void, Error>?
+        @PerceptionIgnored private var didLoad = false
 
         func loadIfNeeded() async {
             guard !didLoad else { return }

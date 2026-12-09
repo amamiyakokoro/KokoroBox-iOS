@@ -1,12 +1,13 @@
 #if !os(tvOS)
+    import Perception
     import Library
     import SwiftUI
 
     @MainActor
     public struct KokoroCustomRulesView: View {
         @Environment(\.dismiss) private var dismiss
-        @EnvironmentObject private var environments: ExtensionEnvironments
-        @StateObject private var viewModel = KokoroCustomRulesViewModel()
+        @EnvironmentModel private var environments: ExtensionEnvironments
+        @State private var viewModel = KokoroCustomRulesViewModel()
         @State private var editingRule: KokoroCustomRuleDraft?
         @State private var isAddingRule = false
         #if os(iOS)
@@ -16,84 +17,87 @@
         public init() {}
 
         public var body: some View {
-            Group {
-                if viewModel.isLoading, !viewModel.isSignedIn {
-                    ProgressView()
-                } else if !viewModel.isSignedIn {
-                    signedOutContent
-                } else if viewModel.ruleSet != nil, viewModel.options != nil {
-                    rulesContent
-                } else if viewModel.isLoading {
-                    ProgressView()
-                } else {
-                    unavailableContent
-                }
-            }
-            .navigationTitle("Custom Rules")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                .environment(\.editMode, $editMode)
-            #endif
-            #if os(macOS)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
+            WithPerceptionTracking {
+                @Bindable var viewModel = viewModel
+                Group {
+                    if viewModel.isLoading, !viewModel.isSignedIn {
+                        ProgressView()
+                    } else if !viewModel.isSignedIn {
+                        signedOutContent
+                    } else if viewModel.ruleSet != nil, viewModel.options != nil {
+                        rulesContent
+                    } else if viewModel.isLoading {
+                        ProgressView()
+                    } else {
+                        unavailableContent
                     }
                 }
-            #endif
-            .task { await viewModel.loadIfNeeded() }
-            .onDisappear { viewModel.cancelSignIn() }
-            .refreshable {
-                if viewModel.isSignedIn, !viewModel.isSaving, !viewModel.isUpdatingSubscriptions {
-                    await viewModel.reload()
+                .navigationTitle("Custom Rules")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                    .environment(\.editMode, $editMode)
+                #endif
+                #if os(macOS)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { dismiss() }
+                        }
+                    }
+                #endif
+                .task { await viewModel.loadIfNeeded() }
+                .onDisappear { viewModel.cancelSignIn() }
+                .refreshable {
+                    if viewModel.isSignedIn, !viewModel.isSaving, !viewModel.isUpdatingSubscriptions {
+                        await viewModel.reload()
+                    }
                 }
-            }
-            .alert($viewModel.alert)
-            .onChange(of: viewModel.subscriptionUpdateVersion) { _ in
-                environments.profileUpdate.send()
-            }
-            .platformSheet(isPresented: $isAddingRule, size: .small) {
-                if let options = viewModel.options {
-                    KokoroCustomRuleEditView(
-                        title: String(localized: "New Rule"),
-                        draft: newDraft,
-                        options: options
-                    ) { rule in
-                        if rule.type == "MATCH" {
-                            viewModel.rules.append(rule)
-                        } else if let match = viewModel.rules.firstIndex(where: { $0.type == "MATCH" }) {
-                            viewModel.rules.insert(rule, at: match)
-                        } else {
-                            viewModel.rules.append(rule)
+                .alert($viewModel.alert)
+                .onChange(of: viewModel.subscriptionUpdateVersion) { _ in
+                    environments.profileUpdate.send()
+                }
+                .platformSheet(isPresented: $isAddingRule, size: .small) {
+                    if let options = viewModel.options {
+                        KokoroCustomRuleEditView(
+                            title: String(localized: "New Rule"),
+                            draft: newDraft,
+                            options: options
+                        ) { rule in
+                            if rule.type == "MATCH" {
+                                viewModel.rules.append(rule)
+                            } else if let match = viewModel.rules.firstIndex(where: { $0.type == "MATCH" }) {
+                                viewModel.rules.insert(rule, at: match)
+                            } else {
+                                viewModel.rules.append(rule)
+                            }
                         }
                     }
                 }
-            }
-            .platformSheet(item: $editingRule, size: .small) { original in
-                if let options = viewModel.options {
-                    KokoroCustomRuleEditView(
-                        title: String(localized: "Edit Rule"),
-                        draft: original,
-                        options: options
-                    ) { updated in
-                        if let index = viewModel.rules.firstIndex(where: { $0.id == updated.id }) {
-                            viewModel.rules[index] = updated
+                .platformSheet(item: $editingRule, size: .small) { original in
+                    if let options = viewModel.options {
+                        KokoroCustomRuleEditView(
+                            title: String(localized: "Edit Rule"),
+                            draft: original,
+                            options: options
+                        ) { updated in
+                            if let index = viewModel.rules.firstIndex(where: { $0.id == updated.id }) {
+                                viewModel.rules[index] = updated
+                            }
                         }
                     }
                 }
-            }
-            .platformSheet(
-                isPresented: $viewModel.showConflictResolution,
-                size: PlatformSheetSize(minWidth: 560, minHeight: 520)
-            ) {
-                if let remote = viewModel.remoteConflict {
-                    KokoroRulesConflictView(
-                        remote: remote,
-                        localRuleCount: viewModel.rules.count,
-                        onReapply: viewModel.reapplyLocalChanges,
-                        onMerge: viewModel.mergeChanges,
-                        onUseRemote: viewModel.discardLocalChanges
-                    )
+                .platformSheet(
+                    isPresented: $viewModel.showConflictResolution,
+                    size: PlatformSheetSize(minWidth: 560, minHeight: 520)
+                ) {
+                    if let remote = viewModel.remoteConflict {
+                        KokoroRulesConflictView(
+                            remote: remote,
+                            localRuleCount: viewModel.rules.count,
+                            onReapply: viewModel.reapplyLocalChanges,
+                            onMerge: viewModel.mergeChanges,
+                            onUseRemote: viewModel.discardLocalChanges
+                        )
+                    }
                 }
             }
         }
@@ -259,68 +263,70 @@
         let onUseRemote: () -> Void
 
         var body: some View {
-            FormView {
-                Section {
-                    FormTextItem("Remote Revision", String(remote.revision))
-                    FormTextItem("Remote Rule Count", String(remote.rules.count))
-                    FormTextItem("Local Rule Count", String(localRuleCount))
-                } footer: {
-                    Text("The rules changed on another device or on the website. Review the remote version before choosing how to continue.")
-                }
+            WithPerceptionTracking {
+                FormView {
+                    Section {
+                        FormTextItem("Remote Revision", String(remote.revision))
+                        FormTextItem("Remote Rule Count", String(remote.rules.count))
+                        FormTextItem("Local Rule Count", String(localRuleCount))
+                    } footer: {
+                        Text("The rules changed on another device or on the website. Review the remote version before choosing how to continue.")
+                    }
 
-                Section("Remote Rules") {
-                    if remote.rules.isEmpty {
-                        Text("No rules").foregroundStyle(.secondary)
-                    } else {
-                        ForEach(remote.rules) { rule in
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack {
-                                    Text(verbatim: rule.payload.flatMap { $0.isEmpty ? nil : $0 } ?? rule.type)
-                                        .fontWeight(.medium)
-                                        .lineLimit(2)
-                                    Spacer()
-                                    Text(verbatim: rule.target).foregroundStyle(.secondary)
-                                }
-                                if let payload = rule.payload, !payload.isEmpty {
-                                    Text(verbatim: rule.type)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                    Section("Remote Rules") {
+                        if remote.rules.isEmpty {
+                            Text("No rules").foregroundStyle(.secondary)
+                        } else {
+                            ForEach(remote.rules) { rule in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack {
+                                        Text(verbatim: rule.payload.flatMap { $0.isEmpty ? nil : $0 } ?? rule.type)
+                                            .fontWeight(.medium)
+                                            .lineLimit(2)
+                                        Spacer()
+                                        Text(verbatim: rule.target).foregroundStyle(.secondary)
+                                    }
+                                    if let payload = rule.payload, !payload.isEmpty {
+                                        Text(verbatim: rule.type)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                Section {
-                    FormButton {
-                        onReapply()
-                        dismiss()
-                    } label: {
-                        Text("Reapply My Changes")
+                    Section {
+                        FormButton {
+                            onReapply()
+                            dismiss()
+                        } label: {
+                            Text("Reapply My Changes")
+                        }
+                        FormButton {
+                            onMerge()
+                            dismiss()
+                        } label: {
+                            Text("Merge and Review")
+                        }
+                        FormButton(role: .destructive) {
+                            onUseRemote()
+                            dismiss()
+                        } label: {
+                            Text("Use Remote Version")
+                        }
+                    } footer: {
+                        Text("Reapply and merge update the base revision only. Review the draft and tap Save to submit it.")
                     }
-                    FormButton {
-                        onMerge()
-                        dismiss()
-                    } label: {
-                        Text("Merge and Review")
-                    }
-                    FormButton(role: .destructive) {
-                        onUseRemote()
-                        dismiss()
-                    } label: {
-                        Text("Use Remote Version")
-                    }
-                } footer: {
-                    Text("Reapply and merge update the base revision only. Review the draft and tap Save to submit it.")
                 }
-            }
-            .navigationTitle("Rule Set Changed")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                .navigationTitle("Rule Set Changed")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
                 }
             }
         }
@@ -360,116 +366,118 @@
         }
 
         var body: some View {
-            Form {
-                if !connectionSuggestions.isEmpty {
-                    Section {
-                        ForEach(connectionSuggestions, id: \.self) { suggestion in
-                            Button {
-                                draft.type = suggestion.type
-                                draft.payload = suggestion.payload ?? ""
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(verbatim: suggestion.type)
-                                        Text(verbatim: suggestion.payload ?? "")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if draft.type == suggestion.type, draft.payload == suggestion.payload {
-                                        Image(systemName: "checkmark")
+            WithPerceptionTracking {
+                Form {
+                    if !connectionSuggestions.isEmpty {
+                        Section {
+                            ForEach(connectionSuggestions, id: \.self) { suggestion in
+                                Button {
+                                    draft.type = suggestion.type
+                                    draft.payload = suggestion.payload ?? ""
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading) {
+                                            Text(verbatim: suggestion.type)
+                                            Text(verbatim: suggestion.payload ?? "")
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if draft.type == suggestion.type, draft.payload == suggestion.payload {
+                                            Image(systemName: "checkmark")
+                                        }
                                     }
                                 }
                             }
+                        } header: {
+                            Text("Match Scope")
+                        } footer: {
+                            Text("DOMAIN matches this host. DOMAIN-SUFFIX uses its registrable domain and matches all subdomains. IP rules match only this destination address.")
                         }
-                    } header: {
-                        Text("Match Scope")
-                    } footer: {
-                        Text("DOMAIN matches this host. DOMAIN-SUFFIX uses its registrable domain and matches all subdomains. IP rules match only this destination address.")
                     }
-                }
-                Section {
-                    if connectionSuggestions.isEmpty {
+                    Section {
+                        if connectionSuggestions.isEmpty {
+                            FormPicker(
+                                String(localized: "Type"),
+                                options: options.ruleTypes.map { FormPickerOption($0, $0) },
+                                selection: $draft.type
+                            )
+                        }
                         FormPicker(
-                            String(localized: "Type"),
-                            options: options.ruleTypes.map { FormPickerOption($0, $0) },
-                            selection: $draft.type
+                            String(localized: "Target"),
+                            options: availableTargets.map { FormPickerOption($0, $0) },
+                            selection: $draft.target
                         )
                     }
-                    FormPicker(
-                        String(localized: "Target"),
-                        options: availableTargets.map { FormPickerOption($0, $0) },
-                        selection: $draft.target
-                    )
-                }
 
-                if draft.type == "RULE-SET" {
-                    Section("Rule Provider") {
-                        FormPicker(
-                            String(localized: "Provider"),
-                            options: options.domainRuleProviders.map { FormPickerOption($0.name, $0.name) },
-                            selection: $draft.payload
-                        )
+                    if draft.type == "RULE-SET" {
+                        Section("Rule Provider") {
+                            FormPicker(
+                                String(localized: "Provider"),
+                                options: options.domainRuleProviders.map { FormPickerOption($0.name, $0.name) },
+                                selection: $draft.payload
+                            )
+                        }
+                    } else if draft.type != "MATCH" {
+                        Section("Value") {
+                            TextField("Required", text: $draft.payload)
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                #endif
+                        }
                     }
-                } else if draft.type != "MATCH" {
-                    Section("Value") {
-                        TextField("Required", text: $draft.payload)
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            #endif
-                    }
-                }
 
-                if let validationMessage {
-                    Section {
-                        Text(verbatim: validationMessage)
-                            .foregroundStyle(.red)
+                    if let validationMessage {
+                        Section {
+                            Text(verbatim: validationMessage)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    if let footer {
+                        Section {
+                            Text(verbatim: footer).foregroundStyle(.secondary)
+                        }
                     }
                 }
-                if let footer {
-                    Section {
-                        Text(verbatim: footer).foregroundStyle(.secondary)
+                .disabled(isSubmitting)
+                .navigationTitle(title)
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #elseif os(macOS)
+                    .formStyle(.grouped)
+                #endif
+                .onChange(of: draft.type) { newType in
+                    if newType == "MATCH" {
+                        draft.payload = ""
+                    } else if newType == "RULE-SET" {
+                        draft.payload = options.domainRuleProviders.first?.name ?? ""
+                    }
+                    if !availableTargets.contains(draft.target) {
+                        draft.target = availableTargets.first ?? ""
                     }
                 }
-            }
-            .disabled(isSubmitting)
-            .navigationTitle(title)
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #elseif os(macOS)
-                .formStyle(.grouped)
-            #endif
-            .onChange(of: draft.type) { newType in
-                if newType == "MATCH" {
-                    draft.payload = ""
-                } else if newType == "RULE-SET" {
-                    draft.payload = options.domainRuleProviders.first?.name ?? ""
-                }
-                if !availableTargets.contains(draft.target) {
-                    draft.target = availableTargets.first ?? ""
-                }
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                        .disabled(isSubmitting)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        if let onSubmit {
-                            isSubmitting = true
-                            Task {
-                                let saved = await onSubmit(draft)
-                                isSubmitting = false
-                                if saved { dismiss() }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                            .disabled(isSubmitting)
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save") {
+                            if let onSubmit {
+                                isSubmitting = true
+                                Task {
+                                    let saved = await onSubmit(draft)
+                                    isSubmitting = false
+                                    if saved { dismiss() }
+                                }
+                            } else {
+                                onSave(draft)
+                                dismiss()
                             }
-                        } else {
-                            onSave(draft)
-                            dismiss()
                         }
+                        .disabled(isSubmitting || validationMessage != nil)
                     }
-                    .disabled(isSubmitting || validationMessage != nil)
                 }
             }
         }

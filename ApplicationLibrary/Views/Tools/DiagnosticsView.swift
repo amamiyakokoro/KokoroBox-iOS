@@ -1,3 +1,4 @@
+import Perception
 import Foundation
 import SwiftUI
 
@@ -14,61 +15,66 @@ public struct DiagnosticsView: View {
     public init() {}
 
     public var body: some View {
-        FormView {
-            Section("Network Information") {
-                FormNavigationLink {
-                    NetworkInterfacesDiagnosticsView()
-                } label: {
-                    Label("Network Interfaces", systemImage: "wifi")
+        WithPerceptionTracking {
+            FormView {
+                Section("Network Information") {
+                    FormNavigationLink {
+                        NetworkInterfacesDiagnosticsView()
+                    } label: {
+                        Label("Network Interfaces", systemImage: "wifi")
+                    }
                 }
             }
+            .navigationTitle("Diagnostics")
         }
-        .navigationTitle("Diagnostics")
     }
 }
 
 @MainActor
 private struct NetworkInterfacesDiagnosticsView: View {
-    @StateObject private var viewModel = NetworkInterfacesDiagnosticsViewModel()
+    @State private var viewModel = NetworkInterfacesDiagnosticsViewModel()
 
     var body: some View {
-        FormView {
-            Section("Wi-Fi") {
-                FormTextItem("SSID", viewModel.wifi.ssid)
-                FormTextItem("BSSID", viewModel.wifi.bssid)
-            }
+        WithPerceptionTracking {
+            FormView {
+                Section("Wi-Fi") {
+                    FormTextItem("SSID", viewModel.wifi.ssid)
+                    FormTextItem("BSSID", viewModel.wifi.bssid)
+                }
 
-            Section("Network Interfaces") {
-                if viewModel.interfaces.isEmpty, !viewModel.isLoading {
-                    Text("No active network interfaces.")
-                        .foregroundStyle(.secondary)
-                } else {
-                    ForEach(viewModel.interfaces) { interface in
-                        diagnosticItem(interface.name, interface.detail)
+                Section("Network Interfaces") {
+                    if viewModel.interfaces.isEmpty, !viewModel.isLoading {
+                        Text("No active network interfaces.")
+                            .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(viewModel.interfaces) { interface in
+                            diagnosticItem(interface.name, interface.detail)
+                        }
                     }
                 }
-            }
 
-            Section("Action") {
-                FormButton {
-                    Task { await viewModel.refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                Section("Action") {
+                    FormButton {
+                        Task { await viewModel.refresh() }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(viewModel.isLoading)
                 }
-                .disabled(viewModel.isLoading)
             }
-        }
-        .navigationTitle("Network Interfaces")
-        .task {
-            await viewModel.refresh()
+            .navigationTitle("Network Interfaces")
+            .task {
+                await viewModel.refresh()
+            }
         }
     }
 }
 
 @MainActor
+@Perceptible
 private final class NetworkInterfacesDiagnosticsViewModel: BaseViewModel {
-    @Published private(set) var wifi = WiFiDetails.unavailable
-    @Published private(set) var interfaces: [NetworkInterfaceDetails] = []
+    private(set) var wifi = WiFiDetails.unavailable
+    private(set) var interfaces: [NetworkInterfaceDetails] = []
     #if os(iOS)
         private let wifiAuthorization = WiFiAuthorizationRequester()
     #endif

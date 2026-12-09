@@ -1,27 +1,30 @@
+import Perception
 import Library
 import SwiftUI
 
 @MainActor
 public struct ExitIPCard: View {
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var viewModel = PublicIPAddressViewModel()
+    @State private var viewModel = PublicIPAddressViewModel()
 
     public init() {}
 
     public var body: some View {
-        DashboardCardView(title: "") {
-            VStack(alignment: .leading, spacing: 12) {
-                DashboardCardHeader(icon: "globe.asia.australia.fill", title: "Exit IP")
-                content
+        WithPerceptionTracking {
+            DashboardCardView(title: "") {
+                VStack(alignment: .leading, spacing: 12) {
+                    DashboardCardHeader(icon: "globe.asia.australia.fill", title: "Exit IP")
+                    content
+                }
             }
-        }
-        .task {
-            guard !Variant.screenshotMode else { return }
-            await refreshLoop()
-        }
-        .onChangeCompat(of: scenePhase) { phase in
-            guard !Variant.screenshotMode, phase == .active else { return }
-            Task { await viewModel.refresh(reportErrors: false) }
+            .task {
+                guard !Variant.screenshotMode else { return }
+                await refreshLoop()
+            }
+            .onChangeCompat(of: scenePhase) { phase in
+                guard !Variant.screenshotMode, phase == .active else { return }
+                Task { await viewModel.refresh(reportErrors: false) }
+            }
         }
     }
 

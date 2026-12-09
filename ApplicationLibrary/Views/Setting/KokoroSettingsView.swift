@@ -1,52 +1,56 @@
 #if !os(tvOS)
+    import Perception
     import Library
     import SwiftUI
 
     @MainActor
     public struct KokoroSettingsView: View {
         @Environment(\.dismiss) private var dismiss
-        @StateObject private var viewModel = KokoroSettingsViewModel()
+        @State private var viewModel = KokoroSettingsViewModel()
 
         public init() {}
 
         public var body: some View {
-            Group {
-                if viewModel.isLoading, !viewModel.isSignedIn {
-                    ProgressView()
-                } else if !viewModel.isSignedIn {
-                    signedOutContent
-                } else if let user = viewModel.user {
-                    signedInContent(user)
-                } else if viewModel.isLoading {
-                    ProgressView()
-                } else {
-                    unavailableContent
-                }
-            }
-            .navigationTitle("Kokoro Settings")
-            #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-            #elseif os(macOS)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close") { dismiss() }
+            WithPerceptionTracking {
+                @Bindable var viewModel = viewModel
+                Group {
+                    if viewModel.isLoading, !viewModel.isSignedIn {
+                        ProgressView()
+                    } else if !viewModel.isSignedIn {
+                        signedOutContent
+                    } else if let user = viewModel.user {
+                        signedInContent(user)
+                    } else if viewModel.isLoading {
+                        ProgressView()
+                    } else {
+                        unavailableContent
                     }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            Task { await viewModel.reload() }
-                        } label: {
-                            Label("Reload", systemImage: "arrow.clockwise")
+                }
+                .navigationTitle("Kokoro Settings")
+                #if os(iOS)
+                    .navigationBarTitleDisplayMode(.inline)
+                #elseif os(macOS)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { dismiss() }
                         }
-                        .disabled(viewModel.isLoading || !viewModel.isSignedIn)
+                        ToolbarItem(placement: .primaryAction) {
+                            Button {
+                                Task { await viewModel.reload() }
+                            } label: {
+                                Label("Reload", systemImage: "arrow.clockwise")
+                            }
+                            .disabled(viewModel.isLoading || !viewModel.isSignedIn)
+                        }
                     }
+                #endif
+                .task { await viewModel.loadIfNeeded() }
+                .onDisappear { viewModel.cancelSignIn() }
+                .refreshable {
+                    if viewModel.isSignedIn { await viewModel.reload() }
                 }
-            #endif
-            .task { await viewModel.loadIfNeeded() }
-            .onDisappear { viewModel.cancelSignIn() }
-            .refreshable {
-                if viewModel.isSignedIn { await viewModel.reload() }
+                .alert($viewModel.alert)
             }
-            .alert($viewModel.alert)
         }
 
         private var signedOutContent: some View {

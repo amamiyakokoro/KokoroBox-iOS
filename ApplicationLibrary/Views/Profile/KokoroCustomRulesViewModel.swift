@@ -1,4 +1,5 @@
 #if !os(tvOS)
+    import Perception
     import Foundation
     import Library
 
@@ -33,22 +34,23 @@
     }
 
     @MainActor
+    @Perceptible
     final class KokoroCustomRulesViewModel: BaseViewModel {
-        @Published private(set) var isSignedIn = false
-        @Published private(set) var ruleSet: KokoroRuleSet?
-        @Published private(set) var options: KokoroCustomRulesOptions?
-        @Published var rules: [KokoroCustomRuleDraft] = []
-        @Published var isSaving = false
-        @Published var showConflictResolution = false
-        @Published private(set) var remoteConflict: KokoroRuleSet?
-        @Published private(set) var needsSubscriptionUpdate = false
-        @Published private(set) var isUpdatingSubscriptions = false
-        @Published private(set) var subscriptionUpdateVersion = 0
+        private(set) var isSignedIn = false
+        private(set) var ruleSet: KokoroRuleSet?
+        private(set) var options: KokoroCustomRulesOptions?
+        var rules: [KokoroCustomRuleDraft] = []
+        var isSaving = false
+        var showConflictResolution = false
+        private(set) var remoteConflict: KokoroRuleSet?
+        private(set) var needsSubscriptionUpdate = false
+        private(set) var isUpdatingSubscriptions = false
+        private(set) var subscriptionUpdateVersion = 0
 
         private let authenticator = KokoroWebAuthenticator.shared
         private let preloadStore = KokoroPreloadStore.shared
-        private var signInTask: Task<Void, Error>?
-        private var didLoad = false
+        @PerceptionIgnored private var signInTask: Task<Void, Error>?
+        @PerceptionIgnored private var didLoad = false
 
         var validationMessage: String? {
             guard let options else { return nil }

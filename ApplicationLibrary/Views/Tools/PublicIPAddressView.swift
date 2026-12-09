@@ -1,62 +1,67 @@
+import Perception
 import Foundation
 import Library
 import SwiftUI
 
 @MainActor
 public struct PublicIPAddressView: View {
-    @StateObject private var viewModel = PublicIPAddressViewModel()
+    @State private var viewModel = PublicIPAddressViewModel()
 
     public init() {}
 
     public var body: some View {
-        FormView {
-            Section("Network") {
-                FormTextItem("Public IP", "globe") {
-                    if viewModel.isLoading {
-                        ProgressView()
-                    } else if let info = viewModel.info {
-                        HStack(spacing: 8) {
-                            #if !os(iOS)
-                                if let countryCode = info.countryCode {
-                                    CountryFlagImage(countryCode: countryCode, size: 24)
-                                    Text(verbatim: countryCode)
-                                        .fontWeight(.semibold)
-                                }
-                            #endif
-                            Text(verbatim: info.address)
-                                .font(.body.monospaced())
-                                #if os(iOS)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.5)
-                                    .layoutPriority(1)
+        WithPerceptionTracking {
+            @Bindable var viewModel = viewModel
+            FormView {
+                Section("Network") {
+                    FormTextItem("Public IP", "globe") {
+                        if viewModel.isLoading {
+                            ProgressView()
+                        } else if let info = viewModel.info {
+                            HStack(spacing: 8) {
+                                #if !os(iOS)
+                                    if let countryCode = info.countryCode {
+                                        CountryFlagImage(countryCode: countryCode, size: 24)
+                                        Text(verbatim: countryCode)
+                                            .fontWeight(.semibold)
+                                    }
                                 #endif
+                                Text(verbatim: info.address)
+                                    .font(.body.monospaced())
+                                    #if os(iOS)
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.5)
+                                        .layoutPriority(1)
+                                    #endif
+                            }
+                        } else {
+                            Text(verbatim: "-")
                         }
-                    } else {
-                        Text(verbatim: "-")
                     }
                 }
-            }
 
-            Section("Action") {
-                FormButton {
-                    Task { await viewModel.refresh() }
-                } label: {
-                    Label("Refresh", systemImage: "arrow.clockwise")
+                Section("Action") {
+                    FormButton {
+                        Task { await viewModel.refresh() }
+                    } label: {
+                        Label("Refresh", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(viewModel.isLoading)
                 }
-                .disabled(viewModel.isLoading)
             }
+            .navigationTitle("IP Address")
+            .task {
+                await viewModel.refresh()
+            }
+            .alert($viewModel.alert)
         }
-        .navigationTitle("IP Address")
-        .task {
-            await viewModel.refresh()
-        }
-        .alert($viewModel.alert)
     }
 }
 
 @MainActor
+@Perceptible
 final class PublicIPAddressViewModel: BaseViewModel {
-    @Published private(set) var info: PublicIPInfo?
+    private(set) var info: PublicIPInfo?
 
     private let service: PublicIPInfoService
 

@@ -1,7 +1,7 @@
 import Foundation
 import Library
 
-public struct Connection: Codable, Hashable, Equatable {
+public struct Connection: Codable, Hashable, Equatable, Sendable {
     public let id: String
     public let inbound: String
     public let inboundType: String

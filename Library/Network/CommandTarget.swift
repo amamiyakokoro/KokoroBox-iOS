@@ -90,3 +90,27 @@ public enum CommandTarget {
         return client!
     }
 }
+
+/// Optional bridge for newer cores; the App Store workflow still pins an older Libbox SDK.
+public enum TailscaleReauthentication {
+    private static let selector = NSSelectorFromString("tailscaleReauthenticate:error:")
+
+    public static var isSupported: Bool {
+        LibboxCommandClient.instancesRespond(to: selector)
+    }
+
+    public static func reauthenticate(_ client: LibboxCommandClient, endpointTag: String) throws {
+        guard client.responds(to: selector), let implementation = client.method(for: selector) else {
+            throw NSError(domain: "TailscaleReauthentication", code: -1, userInfo: [
+                NSLocalizedDescriptionKey: String(localized: "Reauthentication is unavailable in this core version."),
+            ])
+        }
+        // Gomobile's throwing command methods return BOOL and take an autoreleasing NSError**.
+        typealias Reauthenticate = @convention(c) (AnyObject, Selector, NSString, AutoreleasingUnsafeMutablePointer<NSError?>?) -> Bool
+        let call = unsafeBitCast(implementation, to: Reauthenticate.self)
+        var error: NSError?
+        guard call(client, selector, endpointTag as NSString, &error) else {
+            throw error ?? NSError(domain: "TailscaleReauthentication", code: -1)
+        }
+    }
+}
